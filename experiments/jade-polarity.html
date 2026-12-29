@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>万言界 · 御物实验 · 阳玉璧</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --background: #faf9f4; --foreground: #173337; --muted-foreground: #566b6d;
+    --viz-series-1: #176f80; --viz-series-2: #bb5717; --viz-series-3: #138460;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #102327; --foreground: #ebf2ec; --muted-foreground: #adbec1;
+      --viz-series-1: #73c7df; --viz-series-2: #ffac67; --viz-series-3: #83dcbc;
+    }
+  }
+  body {
+    max-width: 740px; margin: 0 auto; padding: clamp(16px,5vw,56px) 16px;
+    color: var(--foreground); background: var(--background); font: 16px/1.55 system-ui,sans-serif;
+  }
+  h3 { margin: 0; font-weight: 600; font-size: 1.28rem; }
+  .text-muted { color: var(--muted-foreground); }
+  .text-small { font-size: clamp(.75rem,2.4vw,.875rem); }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .viz-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 8px 32px; }
+  .form-label { display: grid; gap: 3px; }
+  .form-range { margin: 0; width: 100%; height: 38px; accent-color: var(--viz-series-1); cursor: pointer; }
+  .btn {
+    background: transparent; color: inherit; font: inherit; cursor: pointer; padding: .48em .86em;
+    min-height: 44px; border: 1px solid var(--muted-foreground); border-radius: 9px;
+  }
+  .btn:disabled { cursor: default; opacity: .55; }
+  .btn:enabled:hover { background: color-mix(in srgb,var(--viz-series-1) 13%,transparent); }
+</style>
+</head>
+<body>
+<div id="wbw-jade">
+  <style>
+    #wbw-jade{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+    #wbw-jade canvas{width:100%;min-width:0;display:block;touch-action:none;cursor:grab}
+    #wbw-jade .jade-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 16px;padding-right:0}
+    #wbw-jade .jade-color{position:absolute;visibility:hidden;pointer-events:none}
+    #wbw-jade .jade-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:center}
+    #wbw-jade .jade-value{display:flex;justify-content:space-between;gap:8px}
+  </style>
+  <div class="jade-heading">
+    <h3>御物实验 · 阳玉璧</h3>
+    <span class="tabular-nums" id="jade-result">离地 0.00 米</span>
+    <span class="sr-only" aria-live="polite" id="jade-said"></span>
+  </div>
+  <span class="jade-color" aria-hidden="true"><i style="color:var(--foreground)"></i><i style="color:var(--background)"></i><i style="color:var(--viz-series-1)"></i><i style="color:var(--viz-series-2)"></i><i style="color:var(--muted-foreground)"></i></span>
+  <canvas class="cursor-interaction" role="img" aria-label="阳玉璧和两枚固定符石。可拖动玉璧后松手，也可用下方按钮从中央投放。"></canvas>
+  <div class="jade-row">
+    <button type="button" class="btn" id="jade-left">左符转阴</button>
+    <button type="button" class="btn" id="jade-right">右符转阴</button>
+    <button type="button" class="btn" id="jade-drop">中央投放</button>
+  </div>
+  <div class="viz-controls">
+    <label class="form-label"><span class="jade-value">玉璧质量 <span class="tabular-nums" id="jade-mv"></span></span>
+      <input type="range" class="form-range" id="jade-m" min="0.7" max="2.4" step="0.1" value="1">
+    </label>
+    <label class="form-label"><span class="jade-value">符石间距 <span class="tabular-nums" id="jade-dv"></span></span>
+      <input type="range" class="form-range" id="jade-d" min="2" max="4.6" step="0.1" value="3.2">
+    </label>
+  </div>
+  <script>
+  function savedState() {
+    try { return JSON.parse(localStorage.getItem('world-by-word/jade-polarity')); }
+    catch { return null; }
+  }
+  function saveState(state) {
+    try { localStorage.setItem('world-by-word/jade-polarity', JSON.stringify(state)); }
+    catch { /* Storage is optional when opening a local file. */ }
+  }
+
+  (() => {
+    const root=document.getElementById('wbw-jade'), get=id=>root.querySelector('#jade-'+id);
+    const canvas=root.querySelector('canvas'), c=canvas.getContext('2d');
+    const mass=get('m'), gap=get('d'), result=get('result'), said=get('said');
+    const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), tau=2*Math.PI;
+    let m=1,d=3.2,L=1,R=1,x=0,y=2.5,vx=0,vy=0;
+    let W,H,u,floor,r,ink,bg,yang,yin,muted,drag=null,lastSpeak='',last=0,clock=0,rest=0;
+    let trail=[],acc=0,frame=0;
+    const quiet=matchMedia('(prefers-reduced-motion: reduce)');
+    const sx=a=>W/2+a*u, sy=b=>floor-r-b*u;
+    function colors(){
+      [ink,bg,yang,yin,muted]=Array.from(root.querySelectorAll('.jade-color i'),i=>getComputedStyle(i).color);
+    }
+    function fit(){
+      W=Math.max(1,Math.round(canvas.getBoundingClientRect().width));
+      u=Math.min(78,W/7.55); r=clamp(.30*u,15,23);
+      H=Math.ceil(3*u+2*r+76);floor=H-55;
+      const ratio=Math.min(window.devicePixelRatio||1,2);
+      canvas.style.height=H+'px';
+      canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);
+      c.setTransform(ratio,0,0,ratio,0,0);
+      colors();draw();
+    }
+    function line(x1,y1,x2,y2,color,alpha=1,w=1){
+      c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+    }
+    function ellipse(a,b,rx,ry,color,alpha=1,outline=0){
+      c.globalAlpha=alpha;c.beginPath();c.ellipse(a,b,rx,ry,0,0,tau);
+      if(outline){c.strokeStyle=color;c.lineWidth=outline;c.stroke()}
+      else{c.fillStyle=color;c.fill()}
+    }
+    function polygon(points,color,alpha=1){
+      c.globalAlpha=alpha;c.fillStyle=color;c.beginPath();
+      for(const [a,b] of points)c.lineTo(a,b);
+      c.closePath();c.fill();
+    }
+    function scene(){
+      c.clearRect(0,0,W,H);
+      const sunX=.78*W,sunY=.24*floor,sunR=Math.min(W*.069,37);
+      ellipse(sunX,sunY,sunR,sunR,yin,.13);
+      ellipse(sunX,sunY,sunR+4,sunR+4,yin,.28,1);
+      for(let i=0;i<3;i++){
+        const p=[[0,floor]];
+        for(let a=0;a<W+4;a+=3){
+          let t=a/W;
+          const h=.33+.16*i+.26*Math.sin(Math.PI*t)+.057*Math.sin(19*t+5*i)+.045*Math.sin(32*t+3*i)+.017*Math.sin(75*t+i)+.011*Math.cos(142*t+i);
+          p.push([a,h*floor]);
+        }
+        p.push([W,floor]);polygon(p,i===1?yang:ink,[.041,.046,.059][i]);
+      }
+      const towerX=.112*W,towerY=.72*floor,k=clamp(W/575,.64,1.05);
+      c.save();c.translate(towerX,towerY);c.scale(k,k);
+      for(let i=0;i<3;i++){
+        const a=21-4*i,b=-i*14;
+        polygon([[-a*.55,b+4],[-a*.55,b-10],[a*.55,b-10],[a*.55,b+4]],ink,.125);
+        polygon([[-a-3,b-13],[-a+3,b-12],[-4,b-19],[0,b-23],[4,b-19],[a-3,b-12],[a+3,b-13],[a-2,b-9],[-a+2,b-9]],ink,.19);
+        for(let j=-1;j<=1;j++)line(j*5,b-8,j*5,b-2,bg,.55,2);
+      }
+      line(0,-49,0,-60,ink,.27,1.3);c.restore();
+      for(let i=0;i<15;i++){
+        const a=(.5+.5*Math.cos(12.5*i+1.2*i))*W,b=floor*(.33+(i%6)*.11);
+        line(a-17,b,a+27,b,bg,.55,1.75);
+      }
+      c.globalAlpha=1;c.fillStyle=bg;c.fillRect(0,floor,W,H-floor);
+      line(0,floor,W,floor,muted,.45);
+      for(let j=-12;j<=12;j++){
+        const a=sx(j/4);
+        line(a,floor+1,a,floor+(j%4===0?7:3),muted,.3);
+      }
+      ellipse(sx(x),floor-1,r*1.1+y*3,2.4,ink,.19/(1+y));
+    }
+    function stone(a,q){
+      const col=q===1?yang:yin,b=floor+21;
+      c.save();c.translate(a,b);
+      polygon([[-26,20],[-23,-12],[-13,-19],[13,-19],[23,-12],[26,20]],bg);
+      polygon([[-26,20],[-23,-12],[-13,-19],[13,-19],[23,-12],[26,20]],col,.18);
+      polygon([[-23,-12],[-13,-19],[-16,16],[-26,20]],col,.28);
+      polygon([[23,-12],[13,-19],[16,16],[26,20]],col,.39);
+      polygon([[-26,20],[-16,16],[16,16],[26,20]],col,.54);
+      line(-13,-18,13,-18,col,.95,2);
+      ellipse(0,0,12,12,col,.6,1);
+      c.fillStyle=ink;c.font='500 14px system-ui';c.textAlign='center';c.textBaseline='middle';c.globalAlpha=1;c.fillText(q===1?'阳':'阴',0,.5);
+      line(-30,22,30,22,muted,.48,1.2);c.restore();
+    }
+    function field(a,q){
+      const col=q===1?yang:yin,tx=sx(x),ty=sy(y);
+      for(let j=-1;j<=1;j++){
+        const ax=a+j*9,ay=floor-1,bx=(a+tx)/2+j*28,by=(ty+floor)/2-13;
+        c.globalAlpha=j===0?.57:.24;c.strokeStyle=col;c.lineWidth=j===0?1.35:.9;
+        c.beginPath();c.moveTo(ax,ay);c.quadraticCurveTo(bx,by,tx,ty);c.stroke();
+        for(let k=0;k<3;k++){
+          let f=(clock*.54+k/3+.1*j+1)%1;
+          if(q===-1)f=1-f;
+          let s=1-f;
+          ellipse(ax*s*s+2*bx*s*f+tx*f*f,ay*s*s+2*by*s*f+ty*f*f,j===0?2:1.25,j===0?2:1.25,col,.7);
+        }
+      }
+    }
+    function jade(){
+      c.save();c.translate(sx(x),sy(y));
+      const ring=r+5;
+      ellipse(0,0,ring+5,ring+5,yang,.09);
+      ellipse(0,0,ring,ring,yang,.54,.9);
+      ellipse(0,0,r,r,bg);
+      ellipse(0,0,r,r,yang,.85);
+      ellipse(0,0,r*.82,r*.82,bg,.82,1);
+      for(let j=0;j<16;j++){
+        c.rotate(tau/16);
+        if(j%2===0){
+          polygon([[0,-r*.76],[r*.10,-r*.58],[0,-r*.44],[-r*.10,-r*.58]],bg,.91);
+        }else line(0,-r*.73,0,-r*.53,bg,.71,1);
+      }
+      ellipse(0,0,r*.38,r*.38,bg,.93,1);
+      ellipse(0,0,r*.28,r*.28,bg);
+      c.restore();
+    }
+    function draw(){
+      if(!u)return;
+      scene();
+      field(sx(-d/2),L);field(sx(d/2),R);
+      trail.forEach(([a,b],i)=>ellipse(sx(a),sy(b),1+i*.12,1+i*.12,yang,i*.027));
+      jade();stone(sx(-d/2),L);stone(sx(d/2),R);
+      const state=drag!==null?'手持':y<.001&&Math.abs(vx)<.07?'落地':Math.hypot(vx,vy)<.045&&rest>.18?'悬停':'移动中';
+      const text=state+' · 离地 '+y.toFixed(2)+' 米';
+      if(result.textContent!==text)result.textContent=text;
+      if(rest>.33&&lastSpeak!==text){
+        lastSpeak=text;said.textContent='左符'+(L>0?'阳':'阴')+'，右符'+(R>0?'阳':'阴')+'，'+text;
+      }
+    }
+    function step(h){
+      let ax=0,ay=-9.8;
+      for(const side of [-1,1]){
+        const dx=x-side*d/2,dy=y+.65;
+        const f=(side<0?L:R)*119/(m*(dx*dx+dy*dy+.45)**2);
+        ax+=dx*f;ay+=dy*f;
+      }
+      const damping=Math.exp(-3.5*h);
+      vx=(vx+h*ax)*damping;vy=(vy+h*ay)*damping;
+      x+=h*vx;y+=h*vy;
+      if(y<=0){y=0;vy=0;vx*=.96}
+      if(y>3){y=3;vy=0}
+      if(Math.abs(x)>3.2){x=Math.sign(x)*3.2;vx=0}
+      rest=Math.hypot(vx,vy)<.045?rest+h:0;
+    }
+    function tick(t){
+      frame=0;
+      if(!root.isConnected)return;
+      const elapsed=last?Math.min((t-last)/1000,.07):.016;last=t;
+      if(!quiet.matches)clock+=elapsed;
+      if(drag===null){
+        acc+=elapsed;
+        while(acc>=1/120){step(1/120);acc-=1/120}
+      }
+      if(!quiet.matches&&Math.hypot(vx,vy)>.14)trail.push([x,y]);else trail.shift();
+      if(trail.length>15)trail.shift();
+      draw();
+      if(rest<3||drag!==null||(!quiet.matches&&rest<5))frame=requestAnimationFrame(tick);
+    }
+    function wake(){
+      rest=0;lastSpeak='';
+      if(!frame){last=0;frame=requestAnimationFrame(tick)}
+    }
+    function sync(){
+      mass.value=m;gap.value=d;
+      get('mv').textContent=m.toFixed(1)+' 千克';get('dv').textContent=d.toFixed(1)+' 米';
+      get('left').textContent='左符转'+(L===1?'阴':'阳');
+      get('right').textContent='右符转'+(R===1?'阴':'阳');
+      canvas.setAttribute('aria-label','阳玉璧，左符'+(L===1?'阳':'阴')+'，右符'+(R===1?'阳':'阴')+'。可拖动玉璧后松手，也可用下方按钮从中央投放。');
+      wake();
+    }
+    function save(){
+      saveState({modelContent:{left:L,right:R,mass:m,gap:d},privateContent:{x,y}});
+    }
+    function load(state){
+      const a=state?.modelContent,b=state?.privateContent;
+      L=a?.left===-1?-1:1;R=a?.right===-1?-1:1;
+      m=Number.isFinite(a?.mass)?clamp(a.mass,.7,2.4):1;
+      d=Number.isFinite(a?.gap)?clamp(a.gap,2,4.6):3.2;
+      x=Number.isFinite(b?.x)?clamp(b.x,-3.2,3.2):0;y=Number.isFinite(b?.y)?clamp(b.y,0,3):2.5;
+      vx=vy=0;trail=[];sync();
+    }
+    get('left').onclick=()=>{L=-L;sync();save()};
+    get('right').onclick=()=>{R=-R;sync();save()};
+    get('drop').onclick=()=>{x=vx=vy=0;y=2.5;trail=[];wake();save()};
+    mass.oninput=()=>{m=mass.valueAsNumber;sync()};gap.oninput=()=>{d=gap.valueAsNumber;sync()};
+    mass.onchange=gap.onchange=save;
+    function point(e){
+      const rect=canvas.getBoundingClientRect();
+      return [e.clientX-rect.left,e.clientY-rect.top];
+    }
+    canvas.onpointerdown=e=>{
+      const [a,b]=point(e);
+      if(drag!==null||Math.hypot(a-sx(x),b-sy(y))>r+15)return;
+      drag=e.pointerId;canvas.setPointerCapture(drag);vx=vy=0;trail=[];wake();
+    };
+    canvas.onpointermove=e=>{
+      if(drag!==e.pointerId)return;
+      const [a,b]=point(e);x=clamp((a-W/2)/u,-3.2,3.2);y=clamp((floor-r-b)/u,0,3);
+    };
+    canvas.onlostpointercapture=()=>{drag=null;wake();save()};
+    load(savedState());fit();
+    new ResizeObserver(fit).observe(root);
+    new MutationObserver(()=>{colors();draw()}).observe(document.documentElement,{attributes:true,attributeFilter:['style','class','data-theme']});
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{colors();draw()});
+  })();
+  </script>
+</div>
+</body>
+</html>
