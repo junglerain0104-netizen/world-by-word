@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>万言界 · 陈塘关 · 给田里引水</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --background: #faf9f4; --foreground: #173337; --muted-foreground: #566b6d;
+    --viz-series-1: #176f80; --viz-series-2: #bb5717; --viz-series-3: #138460;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #102327; --foreground: #ebf2ec; --muted-foreground: #adbec1;
+      --viz-series-1: #73c7df; --viz-series-2: #ffac67; --viz-series-3: #83dcbc;
+    }
+  }
+  body {
+    max-width: 740px; margin: 0 auto; padding: clamp(16px,5vw,56px) 16px;
+    color: var(--foreground); background: var(--background); font: 16px/1.55 system-ui,sans-serif;
+  }
+  h3 { margin: 0; font-weight: 600; font-size: 1.28rem; }
+  .text-muted { color: var(--muted-foreground); }
+  .text-small { font-size: clamp(.75rem,2.4vw,.875rem); }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .viz-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 8px 32px; }
+  .form-label { display: grid; gap: 3px; }
+  .form-range { margin: 0; width: 100%; height: 38px; accent-color: var(--viz-series-1); cursor: pointer; }
+  .btn {
+    background: transparent; color: inherit; font: inherit; cursor: pointer; padding: .48em .86em;
+    min-height: 44px; border: 1px solid var(--muted-foreground); border-radius: 9px;
+  }
+  .btn:disabled { cursor: default; opacity: .55; }
+  .btn:enabled:hover { background: color-mix(in srgb,var(--viz-series-1) 13%,transparent); }
+</style>
+</head>
+<body>
+<div id="wbw-river">
+  <style>
+    #wbw-river{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;--pump:var(--viz-series-1);--gear:var(--viz-series-2);--heat:var(--muted-foreground);--paper:var(--background);--edge:color-mix(in srgb,var(--foreground) 52%,var(--paper));--side:color-mix(in srgb,var(--foreground) 8%,var(--paper));--rule:color-mix(in srgb,var(--foreground) 21%,var(--paper))}
+    #wbw-river svg.rig{width:100%;display:block;stroke-linejoin:round;stroke-linecap:round}
+    #wbw-river .readout{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+    #wbw-river .legend{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+    #wbw-river .key{display:inline-block;width:.68em;height:.68em;border-radius:50%;margin-right:5px}
+    #wbw-river .track{display:flex;overflow:hidden;height:10px;border-radius:5px;background:var(--side)}
+    #wbw-river .distribution{display:grid;gap:6px}
+    #wbw-river .p{background:var(--pump)}
+    #wbw-river .g{background:var(--gear)}
+    #wbw-river .h{background:var(--heat)}
+    #wbw-river .choices{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  </style>
+  <div>
+    <h3>陈塘关 · 给田里引水</h3>
+    <span class="text-muted text-small">沙盘试验 · 每拍输入 100 份能量</span>
+  </div>
+  <svg class="rig" role="img" aria-label="两枚晶片推一根横梁，横梁升降带动水泵，绕中点摆动给闸门的棘轮蓄力。" height="201">
+    <defs>
+      <g id="wbw-base" stroke="var(--edge)" stroke-width="1">
+        <path d="M-34 3 H34 L29 -4 H-29Z" fill="var(--side)"/>
+        <path d="M-34 3 H34 V7 H-34Z" fill="var(--paper)"/>
+        <path d="M-17 -5 V-38 L-11 -44 H11 L17 -38 V-5Z" fill="var(--paper)"/>
+        <path d="M-17 -5 V-38 L-11 -44 V-5Z M17 -5 V-38 L11 -44 V-5Z" fill="var(--side)"/>
+        <path fill="color-mix(in srgb,var(--viz-series-3) 26%,var(--paper))" stroke="color-mix(in srgb,var(--viz-series-3) 65%,var(--foreground))" d="M0 -42 L9 -28 L6 -14 L0 -7 L-6 -14 L-9 -28Z"/>
+        <path stroke="color-mix(in srgb,var(--viz-series-3) 65%,var(--foreground))" fill="none" d="M-9 -28 L0 -24 L9 -28 M0 -24 V-7 M0 -24 V-42"/>
+        <path d="M-19 -44 H19 V-39 H-19Z" fill="var(--side)"/>
+      </g>
+    </defs>
+    <g id="wbw-static"></g>
+    <g id="wbw-moving">
+      <path id="wbw-stems" fill="var(--side)" stroke="var(--edge)"/>
+      <path id="wbw-shaft" fill="none" stroke="var(--pump)" stroke-width="5"/>
+      <path id="wbw-beam" fill="var(--side)" stroke="var(--edge)"/>
+      <g id="wbw-wheel" stroke="var(--gear)">
+        <path id="wbw-teeth" fill="color-mix(in srgb,var(--gear) 14%,var(--paper))" stroke-width="1.5"/>
+        <circle r="15" fill="var(--paper)"/>
+        <path d="M-15 0 H15 M0 -15 V15" stroke-width="2"/>
+        <path d="M-2 -18 L0 -22 L2 -18Z" fill="var(--gear)"/>
+      </g>
+      <circle id="wbw-pin" r="5" fill="var(--paper)" stroke="var(--pump)" stroke-width="2.6"/>
+      <g id="wbw-follow" fill="var(--paper)" stroke="var(--edge)"><circle r="4.5"/><circle r="4.5"/></g>
+      <g id="wbw-piston" stroke="var(--pump)">
+        <rect x="-16" y="-3" width="32" height="6" rx="2" fill="color-mix(in srgb,var(--pump) 28%,var(--paper))"/>
+      </g>
+    </g>
+    <g id="wbw-bases"></g>
+  </svg>
+  <div class="distribution">
+    <div class="legend tabular-nums">
+      <span><i class="key p"></i>抽水 <span id="wbw-a"></span></span>
+      <span><i class="key g"></i>闸门蓄力 <span id="wbw-b"></span></span>
+      <span><i class="key h"></i>发热 20</span>
+    </div>
+    <div class="track" aria-hidden="true"><div class="p" id="wbw-pa"></div><div class="g" id="wbw-pb"></div><div class="h" style="width:20%"></div></div>
+  </div>
+  <label class="form-label">
+    <span class="readout"><span>右侧玉片晚动多久</span><span id="wbw-time" class="tabular-nums"></span></span>
+    <input class="form-range" type="range" id="wbw-delay" min="0" max="12" value="0" step="1">
+  </label>
+  <div class="choices">
+    <button type="button" class="btn" id="wbw-mark">保留这版</button>
+    <button type="button" class="btn" id="wbw-back">回到保留版</button>
+    <button type="button" class="btn btn-ghost" id="wbw-play">暂停</button>
+  </div>
+  <span class="text-small text-muted tabular-nums" id="wbw-note"></span>
+  <span class="sr-only" aria-live="polite" id="wbw-speak"></span>
+  <script>
+  function savedState() {
+    try { return JSON.parse(localStorage.getItem('world-by-word/river-workshop')); }
+    catch { return null; }
+  }
+  function saveState(state) {
+    try { localStorage.setItem('world-by-word/river-workshop', JSON.stringify(state)); }
+    catch { /* Storage is optional when opening a local file. */ }
+  }
+
+  (()=>{
+    const box=document.getElementById('wbw-river'),el=name=>box.querySelector('#wbw-'+name);
+    const svg=box.querySelector('svg.rig'),slide=el('delay'),pins=el('follow').children;
+    const tau=Math.PI*2,quiet=matchMedia('(prefers-reduced-motion: reduce)');
+    let delay=0,stored=0,playing=!quiet.matches,t=.8,last=0,frame=0,W=0,X=0,D=0,amp=0;
+    const set=(n,key,val)=>n.setAttribute(key,val),put=(n,p)=>set(n,'transform',p);
+    function energy(d){return Math.round(80*Math.cos(Math.PI*d/24)**2)}
+    function gcd(a,b){return b?gcd(b,a%b):a}
+    function label(d){const f=gcd(d,24);return d===0?'同时':d===12?'半拍':(d/f)+'/'+(24/f)+' 拍'}
+    function setup(){
+      W=Math.max(275,Math.round(svg.getBoundingClientRect().width));X=W/2;
+      D=Math.min(222,.5*W-46);amp=Math.min(34,D*.26);
+      set(svg,'viewBox','0 0 '+W+' 201');
+      const a=X-D,b=X+D;
+      const tags=(x,y,text)=>'<text x="'+x+'" y="'+y+'" fill="var(--foreground)" font-size="12" text-anchor="middle">'+text+'</text>';
+      el('static').innerHTML='<path d="M'+(a-38)+' 165 H'+(b+38)+' M'+(a-25)+' 65 H'+(b+25)+'" stroke="var(--rule)" stroke-dasharray="3 5"/>'+
+       '<path d="M'+(X-17)+' 106 v64 h34 v-64 M'+(X-17)+' 160 h-14 v-16 M'+(X+17)+' 160 h14 v-16" fill="none" stroke="var(--pump)" stroke-width="1.6"/>'+
+       '<path d="M'+(X-16)+' 150 q8 -5 16 0 t16 0 v19 h-32Z" fill="color-mix(in srgb,var(--pump) 16%,var(--paper))"/>';
+      el('bases').innerHTML='<use href="#wbw-base" x="'+a+'" y="166"/><use href="#wbw-base" x="'+b+'" y="166"/>'+
+        tags(a,193,'左玉片')+tags(X,193,'泵杆')+tags(b,193,'右玉片');
+      const points=[];
+      for(let i=0;i<48;i++){
+        const angle=i*tau/48-tau/96,rad=i%4<=1?23:19;
+        points.push((Math.cos(angle)*rad).toFixed(2)+' '+(Math.sin(angle)*rad).toFixed(2));
+      }
+      set(el('teeth'),'d','M'+points.join(' L')+'Z');
+      draw();
+    }
+    function draw(){
+      const p=delay*tau/24;
+      const l=65-amp*Math.cos(t),r=65-amp*Math.cos(t-p),y=(l+r)/2;
+      const angle=Math.atan2(r-l,2*D)*180/Math.PI;
+      const transform='translate('+X+' '+y+') rotate('+angle+')';
+      const h=D+14;
+      set(el('beam'),'d','M'+(-h)+' -6 H'+h+' V6 H'+(-h)+'Z');
+      put(el('beam'),transform);put(el('wheel'),transform);put(el('pin'),'translate('+X+' '+y+')');
+      set(el('shaft'),'d','M'+X+' '+y+' V'+(138+(y-65)*.58));
+      put(el('piston'),'translate('+X+' '+(138+(y-65)*.58)+')');
+      const stem=(x,v)=>'M'+(x-4)+' '+v+' h8 V129 h-8Z M'+(x-11)+' '+(v+5)+' h22 v4 h-22Z';
+      set(el('stems'),'d',stem(X-D,l)+stem(X+D,r));
+      put(pins[0],'translate('+(X-D)+' '+l+')');put(pins[1],'translate('+(X+D)+' '+r+')');
+    }
+    function animate(now){
+      frame=0;
+      if(!playing||!box.isConnected)return;
+      if(last)t=(t+Math.min(60,now-last)*tau/2550)%tau;
+      last=now;draw();frame=requestAnimationFrame(animate);
+    }
+    function refresh(){
+      const a=energy(delay),sa=energy(stored);
+      slide.value=delay;el('time').textContent=label(delay);set(slide,'aria-valuetext',label(delay));
+      el('a').textContent=a;el('b').textContent=80-a;
+      el('pa').style.width=a+'%';el('pb').style.width=(80-a)+'%';
+      el('note').textContent='保留版 · '+label(stored)+'　抽水 '+sa+'　闸门蓄力 '+(80-sa);
+      el('back').disabled=el('mark').disabled=delay===stored;
+      el('play').textContent=playing?'暂停':'播放';
+      if(!playing)last=0;
+      draw();
+      if(playing&&!frame)frame=requestAnimationFrame(animate);
+    }
+    function save(){
+      const a=energy(delay);
+      el('speak').textContent='右侧玉片'+label(delay)+'，抽水 '+a+'，闸门蓄力 '+(80-a)+'。'+el('note').textContent;
+      saveState({modelContent:{delayIn24ths:delay,keptIn24ths:stored},privateContent:{playing}});
+    }
+    function load(state){
+      const valid=v=>Number.isInteger(v)&&v>=0&&v<=12?v:0;
+      delay=valid(state?.modelContent?.delayIn24ths);stored=valid(state?.modelContent?.keptIn24ths);
+      playing=typeof state?.privateContent?.playing==='boolean'?state.privateContent.playing:!quiet.matches;
+      refresh();
+    }
+    slide.oninput=()=>{delay=slide.valueAsNumber;refresh()};slide.onchange=save;
+    el('back').onclick=()=>{delay=stored;refresh();save()};
+    el('mark').onclick=()=>{stored=delay;refresh();save()};
+    el('play').onclick=()=>{playing=!playing;last=0;refresh();save()};
+    setup();load(savedState());
+    new ResizeObserver(setup).observe(svg);
+  })();
+  </script>
+</div>
+</body>
+</html>
